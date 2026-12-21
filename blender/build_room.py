@@ -191,8 +191,9 @@ def window(col):
     bm = bmesh.new()
     bm_box(bm, (T + 0.02, f, z1 - z0), (x, y0 + f / 2, zc))
     bm_box(bm, (T + 0.02, f, z1 - z0), (x, y1 - f / 2, zc))
-    bm_box(bm, (T + 0.02, y1 - y0, f), (x, yc, z1 - f / 2))
-    bm_box(bm, (T + 0.02, y1 - y0, f), (x, yc, z0 + f / 2))
+    # rails fit between the jambs: overlapping coplanar faces bake black
+    bm_box(bm, (T + 0.02, y1 - y0 - 2 * f, f), (x, yc, z1 - f / 2))
+    bm_box(bm, (T + 0.02, y1 - y0 - 2 * f, f), (x, yc, z0 + f / 2))
     # two sliding panes, overlapping in the middle
     bm_box(bm, (0.035, 0.05, z1 - z0 - 0.1), (x - 0.02, yc - 0.02, zc))
     bm_box(bm, (0.035, 0.05, z1 - z0 - 0.1), (x + 0.02, yc + 0.02, zc))
