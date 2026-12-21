@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>my room</title>
+    <meta name="description" content="A little room on the internet: projects, blog and reading list." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Nunito:wght@400;600;700&family=Literata:opsz@7..72&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="css3d"></div>
+    <div id="hotspot-dots"></div>
+    <div id="tooltip" hidden></div>
+
+    <section id="loader">
+      <div class="loader-card">
+        <p class="loader-kicker">loading the room</p>
+        <h1 class="loader-title">come on in</h1>
+        <div class="loader-bar"><span id="loader-fill"></span></div>
+        <button id="enter" disabled>step inside</button>
+      </div>
+    </section>
+
+    <aside id="intro" hidden>
+      <h1 id="intro-name"></h1>
+      <p id="intro-tagline"></p>
+      <ul id="intro-hints"></ul>
+      <button id="intro-close" aria-label="hide intro">hide</button>
+    </aside>
+
+    <button id="back" hidden>&larr; back to the room</button>
+    <div id="panel-root"></div>
+    <div id="now-playing" hidden></div>
+    <div id="toast" hidden></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

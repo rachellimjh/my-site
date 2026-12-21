@@ -1,0 +1,11 @@
+{
+  "reading": [
+    { "title": "Book title", "author": "Author", "progress": 0.4 }
+  ],
+  "finished": [
+    { "title": "Another book", "author": "Author", "note": "a line about what you thought" }
+  ],
+  "next": [
+    { "title": "On the list", "author": "Author" }
+  ]
+}

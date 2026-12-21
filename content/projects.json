@@ -1,0 +1,20 @@
+[
+  {
+    "title": "no rest days",
+    "blurb": "A fitness dashboard that pulls my Strava activities and charts training trends: weekly hours, HR zones, pace, cardiac drift and rest days.",
+    "tags": ["Next.js", "TypeScript", "Prisma", "Postgres", "Recharts"],
+    "links": []
+  },
+  {
+    "title": "jobtracker",
+    "blurb": "A Chrome extension and small local API that spots job pages, extracts the details (JSON-LD, site selectors, then an LLM fallback) and logs each application to Google Sheets with a screenshot.",
+    "tags": ["Chrome extension", "Node.js", "Express", "Google Sheets API", "Playwright"],
+    "links": []
+  },
+  {
+    "title": "this room",
+    "blurb": "The site you're in. Modelled and lit in Blender with Python scripts, baked, and brought to life with three.js.",
+    "tags": ["Blender", "three.js", "Vite"],
+    "links": []
+  }
+]
