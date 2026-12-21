@@ -14,6 +14,8 @@ Interactive objects the website raycasts against (keep these names stable):
   LaptopScreen    -> the plane the projects page is mapped onto
   BlogNotebook    -> blog
   Speaker         -> music
+  Kobo            -> reading list
+  KoboScreen      -> the e-reader's screen plane
 
 Easter eggs (the website can make these clickable for a little message):
   EggChopeTissue  tissue packet "choping" the swivel chair
@@ -268,6 +270,7 @@ def desk(col):
     kopi_peng(col)
     digital_clock(col)
     windowsill_plants(col)
+    kobo(col)
 
     modern_lamp(col)
     speaker(col)
@@ -643,6 +646,18 @@ def windowsill_plants(col):
         tiny_plant(col, f"SillPlant_{i}", (-2.95, y, sill_z), kind, pm, r=0.032)
 
 
+def kobo(col):
+    """Black Kobo e-reader propped up on the windowsill, screen facing the room."""
+    sill_z = WIN_Z[0] - 0.0025
+    root = empty("Kobo", (-2.955, 1.66, sill_z + 0.002), (0, R(-12), 0), col)
+    bm = bmesh.new()
+    bm_box(bm, (0.009, 0.112, 0.155), (0, 0, 0.0775))
+    obj_from_bm("KoboBody", bm, [mat("kobo_black", "#1C1C1E", 0.55)], col, parent=root)
+    flat_plane("KoboScreen", 0.09, 0.12, "+x",
+               [image_mat("kobo_screen", ["kobo_screen.png"], 0.85)], col,
+               (0.0047, 0, 0.083), parent=root, flip_u=True)
+
+
 def plant_stand(col):
     """Little two-tier wooden stand beside the desk, full of tiny plants."""
     root = empty("PlantStand", (-1.18, 2.72, 0), col=col)
@@ -840,7 +855,7 @@ def elsewhere(col):
 
 SKIP_SOFTEN = {"WindowView", "LaptopScreen", "ClockDigits", "FairyWire", "Floor", "FloorSlab",
                "FanGuard", "DogPhotoPrint", "DogPhotoMat", "YarnBall", "YarnBasket",
-               "PencilCup", "ShelfTrailingPlant", "ShelfCeramicCat", "ShelfCandle"}
+               "PencilCup", "KoboScreen", "ShelfTrailingPlant", "ShelfCeramicCat", "ShelfCandle"}
 
 
 def soften():

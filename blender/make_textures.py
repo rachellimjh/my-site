@@ -53,8 +53,26 @@ def dog_placeholder():
     img.save(os.path.join(OUT, "dog_photo_placeholder.png"))
 
 
+def kobo_screen():
+    """An e-ink page for the Kobo: chapter heading and grey lines of text."""
+    W, H = 600, 800
+    img = Image.new("RGB", (W, H), (233, 231, 225))
+    d = ImageDraw.Draw(img)
+    d.rectangle([200, 90, 400, 104], fill=(70, 70, 70))
+    rnd = __import__("random").Random(4)
+    y = 170
+    while y < 720:
+        indent = 40 if rnd.random() < 0.15 else 0
+        end = 540 if rnd.random() > 0.12 else rnd.randint(200, 480)
+        d.rectangle([60 + indent, y, end, y + 9], fill=(120, 120, 118))
+        y += 30
+    d.rectangle([285, 750, 315, 756], fill=(150, 150, 148))
+    img.save(os.path.join(OUT, "kobo_screen.png"))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    kobo_screen()
     if not dog_photo():
         dog_placeholder()
     print("wrote", OUT)
