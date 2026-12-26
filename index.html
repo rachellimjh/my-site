@@ -3,12 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>my room</title>
+    <title>rachel</title>
     <meta name="description" content="A little room on the internet: projects, blog and reading list." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Nunito:wght@400;600;700&family=Literata:opsz@7..72&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&family=Literata:opsz@7..72&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/src/style.css" />
@@ -16,24 +16,25 @@
   <body>
     <canvas id="scene"></canvas>
     <div id="css3d"></div>
-    <div id="hotspot-dots"></div>
-    <div id="tooltip" hidden></div>
 
     <section id="loader">
-      <div class="loader-card">
-        <p class="loader-kicker">loading the room</p>
-        <h1 class="loader-title">come on in</h1>
-        <div class="loader-bar"><span id="loader-fill"></span></div>
-        <button id="enter" disabled>step inside</button>
+      <div class="boot">
+        <svg class="boot-logo" viewBox="0 0 96 96" aria-hidden="true">
+          <rect x="8" y="8" width="38" height="38" rx="6" fill="#e58fa6" />
+          <rect x="50" y="8" width="38" height="38" rx="6" fill="#9cc3ea" />
+          <rect x="8" y="50" width="38" height="38" rx="6" fill="#9cc4a2" />
+          <rect x="50" y="50" width="38" height="38" rx="6" fill="#f2cf7a" />
+        </svg>
+        <p class="boot-title">rachel</p>
+        <div id="boot-bar" role="progressbar" aria-label="loading" aria-valuemin="0" aria-valuemax="100"></div>
+        <p id="boot-status">starting up</p>
       </div>
     </section>
 
-    <aside id="intro" hidden>
-      <h1 id="intro-name"></h1>
-      <p id="intro-tagline"></p>
-      <ul id="intro-hints"></ul>
-      <button id="intro-close" aria-label="hide intro">hide</button>
-    </aside>
+    <div id="hello">
+      <h1 id="hello-name"></h1>
+      <p id="hello-tagline"></p>
+    </div>
 
     <button id="back" hidden>&larr; back to the room</button>
     <div id="panel-root"></div>

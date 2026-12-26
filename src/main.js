@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import { CSS3DRenderer, CSS3DObject } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import site from '../content/site.json';
 import { createCamera } from './camera.js';
-import { HOTSPOTS, loadRoom, setHighlight } from './room.js';
-import { blogPanel, projectsPage, readingPanel } from './panels.js';
-import { createMusic } from './music.js';
+import { loadRoom, setHighlight } from './room.js';
+import { blogPanel, readingPanel } from './panels.js';
+import { laptopPage as createLaptopPage, pageTexture } from './laptop.js';
+import { createRickroll } from './rickroll.js';
+import { createBoot } from './boot.js';
+import { createBlinds } from './blinds.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
@@ -26,6 +29,7 @@ const cssScene = new THREE.Scene();
 
 const cam = createCamera(canvas);
 const { camera, controls } = cam;
+const tmp = new THREE.Vector3();
 
 // ---------------------------------------------------------------- ui helpers
 
@@ -38,100 +42,70 @@ function toast(msg) {
   toastTimer = setTimeout(() => (el.hidden = true), 3200);
 }
 
-const music = createMusic({
-  toast,
-  onChange(playing, song) {
-    const el = $('now-playing');
-    el.hidden = !playing && !song;
-    el.innerHTML = song
-      ? `<span class="np-icon ${playing ? 'on' : ''}"><i></i><i></i><i></i></span>
-         <span class="np-title">${song.title}${song.artist ? ` &middot; ${song.artist}` : ''}</span>
-         <button data-np="toggle">${playing ? 'pause' : 'play'}</button>
-         <button data-np="next">next</button>`
-      : '';
-  },
-});
-$('now-playing').addEventListener('click', (e) => {
-  const b = e.target.closest('button');
-  if (b?.dataset.np === 'toggle') music.toggle();
-  if (b?.dataset.np === 'next') music.next();
-});
+const speaker = createRickroll($('now-playing'), toast);
 
 // ---------------------------------------------------------------- loading
 
-$('enter').addEventListener('click', async () => {
-  $('loader').classList.add('gone');
-  setTimeout(() => $('loader').remove(), 900);
+const boot = createBoot($('loader'));
+async function enterRoom() {
   await cam.intro();
-  showIntro();
   ready = true;
-});
-
-function showIntro() {
-  $('intro-name').textContent = site.name;
-  $('intro-tagline').textContent = site.tagline;
-  $('intro-hints').innerHTML = `
-    <li><b>laptop</b> my projects</li>
-    <li><b>notebook</b> the blog</li>
-    <li><b>kobo</b> what i'm reading</li>
-    <li><b>speaker</b> put on some music</li>`;
-  $('intro').hidden = false;
+  placeHello();
+  $('hello').classList.add('on');
 }
-$('intro-close').addEventListener('click', () => ($('intro').hidden = true));
+
+// The greeting starts out on the bare wall between the yoga mat and the chair, for whatever
+// size the window is, and keeps that place on the screen while the room turns behind it.
+const HELLO_SPOT = new THREE.Vector3(-2.99, 0.64, -1.17);
+const openingView = camera.clone();
+$('hello-name').textContent = site.name;
+$('hello-tagline').textContent = site.tagline;
+
+function placeHello() {
+  const el = $('hello');
+  if (camera.aspect < 1) {
+    // on phones the wall is mostly hidden, but there is empty floor at the bottom
+    el.style.transform = `translate(24px, ${innerHeight - el.offsetHeight - 40}px)`;
+    return;
+  }
+  openingView.fov = camera.fov;
+  openingView.aspect = camera.aspect;
+  openingView.updateProjectionMatrix();
+  openingView.updateMatrixWorld();
+  tmp.copy(HELLO_SPOT).project(openingView);
+  const x = Math.min((tmp.x * 0.5 + 0.5) * innerWidth, innerWidth - el.offsetWidth - 16);
+  const y = (-tmp.y * 0.5 + 0.5) * innerHeight;
+  el.style.transform = `translate(${Math.max(16, x)}px, ${y}px)`;
+}
+placeHello();
+document.fonts.ready.then(placeHello);
 
 let room;
+let blinds;
 let ready = false;
-loadRoom((p) => ($('loader-fill').style.width = `${Math.round(p * 100)}%`))
+loadRoom(boot.progress)
   .then((r) => {
     room = r;
     scene.add(r.root);
-    setupDots();
+    blinds = createBlinds(r.nodes, r.lighting.setBlind);
+    r.lighting.loadStates(renderer).catch((err) => console.error('blind lighting failed to load', err));
     setupLaptopPage();
-    $('loader-fill').style.width = '100%';
-    $('enter').disabled = false;
-    $('enter').focus();
+    boot.finish(enterRoom);
   })
   .catch((err) => {
     console.error(err);
-    document.querySelector('.loader-kicker').textContent = 'the room failed to load, try refreshing';
+    boot.fail('the room failed to load, try refreshing');
   });
-
-// ---------------------------------------------------------------- hotspot dots
-
-const dots = [];
-function setupDots() {
-  const box = new THREE.Box3();
-  for (const [name, info] of Object.entries(HOTSPOTS)) {
-    const node = room.nodes[name];
-    if (!info.dot || !node) continue;
-    box.setFromObject(node);
-    const anchor = box.getCenter(new THREE.Vector3());
-    anchor.y = box.max.y + 0.03;
-    const el = document.createElement('div');
-    el.className = 'dot';
-    $('hotspot-dots').appendChild(el);
-    dots.push({ el, anchor });
-  }
-}
-const tmp = new THREE.Vector3();
-function updateDots() {
-  const hide = !ready || cam.isFocused();
-  $('hotspot-dots').classList.toggle('hidden', hide);
-  if (hide) return;
-  for (const d of dots) {
-    tmp.copy(d.anchor).project(camera);
-    d.el.style.transform = `translate(${(tmp.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp.y * 0.5 + 0.5) * innerHeight}px)`;
-  }
-}
 
 // ---------------------------------------------------------------- laptop page (CSS3D)
 
 let laptopPage;
+let laptopPicture;
 function setupLaptopPage() {
   const screen = room.nodes.LaptopScreen;
   if (!screen) return;
   const PX_W = 1280;
-  laptopPage = new CSS3DObject(projectsPage());
+  laptopPage = new CSS3DObject(createLaptopPage(close));
   screen.geometry.computeBoundingBox();
   const size = screen.geometry.boundingBox.getSize(new THREE.Vector3());
   const center = screen.geometry.boundingBox.getCenter(new THREE.Vector3());
@@ -146,6 +120,11 @@ function setupLaptopPage() {
   laptopPage.scale.setScalar((size.x * ws.x) / PX_W);
   laptopPage.visible = false;
   cssScene.add(laptopPage);
+
+  laptopPicture = pageTexture(laptopPage.element, PX_W, parseInt(laptopPage.element.style.height, 10));
+  laptopPicture.refresh().then(() => {
+    screen.material = new THREE.MeshBasicMaterial({ map: laptopPicture.texture });
+  });
 }
 
 // ---------------------------------------------------------------- focus + panels
@@ -156,7 +135,7 @@ async function open(name) {
   if (openView) return;
   openView = name;
   hideHover();
-  $('intro').hidden = true;
+  $('hello').classList.remove('on');
   const n = room.nodes;
   if (name === 'Laptop') {
     await cam.focusOn(n.LaptopScreen, { fill: 0.86 });
@@ -166,7 +145,8 @@ async function open(name) {
     await peek(n.BlogNotebook, 0.55, 0.42);
     showPanel(blogPanel());
   } else if (name === 'Kobo') {
-    await cam.focusOn(n.KoboScreen, { fill: 0.2 });
+    // stop where the Kobo is about the size of the reading panel that opens over it
+    await cam.focusOn(n.KoboScreen, { fill: 0.53 });
     showPanel(readingPanel());
   }
   $('back').hidden = false;
@@ -175,12 +155,14 @@ async function open(name) {
 async function close() {
   if (!openView) return;
   $('back').hidden = true;
+  if (openView === 'Laptop') await laptopPicture.refresh(); // leave it on the page you left it on
   $('panel-root').replaceChildren();
   $('panel-root').classList.remove('open');
   $('css3d').classList.remove('live');
   setTimeout(() => laptopPage && (laptopPage.visible = false), 350);
   await cam.goHome();
   openView = null;
+  $('hello').classList.add('on');
 }
 
 function showPanel(el) {
@@ -218,7 +200,6 @@ function hideHover() {
   if (hovered) setHighlight(room.pickables, hovered, false);
   hovered = null;
   canvas.style.cursor = '';
-  $('tooltip').hidden = true;
 }
 
 canvas.addEventListener('pointermove', (e) => {
@@ -230,12 +211,6 @@ canvas.addEventListener('pointermove', (e) => {
     if (name) setHighlight(room.pickables, name, true);
   }
   canvas.style.cursor = name ? 'pointer' : '';
-  const tip = $('tooltip');
-  tip.hidden = !name || HOTSPOTS[name].label === '?';
-  if (name) {
-    tip.textContent = HOTSPOTS[name].label;
-    tip.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
-  }
 });
 canvas.addEventListener('pointerleave', hideHover);
 canvas.addEventListener('pointerdown', (e) => (downAt = [e.clientX, e.clientY]));
@@ -246,7 +221,8 @@ canvas.addEventListener('pointerup', (e) => {
   if (moved > 6) return; // that was a drag to look around
   const name = pick(e);
   if (!name) return;
-  if (name === 'Speaker') music.toggle();
+  if (name === 'Speaker') speaker.toggle();
+  else if (name === 'Blinds') blinds.toggle();
   else if (name === 'DeskFan') fanOn = !fanOn;
   else if (name === 'EggChopeTissue') toast('chope! this seat is taken');
   else open(name);
@@ -263,6 +239,7 @@ function animate() {
   const t = clock.elapsedTime;
   if (room) {
     room.windowView.update(dt);
+    room.lighting.update(dt);
     const { FanHead, FanBlades } = room.nodes;
     fanSpeed += ((fanOn ? 1 : 0) - fanSpeed) * Math.min(1, dt * 0.9);
     if (FanHead) FanHead.rotation.y = Math.sin(t * 0.45) * 0.6 * fanSpeed;
@@ -271,7 +248,6 @@ function animate() {
   if (controls.enabled) controls.update();
   renderer.render(scene, camera);
   if (laptopPage?.visible) cssRenderer.render(cssScene, camera);
-  updateDots();
   requestAnimationFrame(animate);
 }
 animate();
@@ -280,6 +256,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   cssRenderer.setSize(innerWidth, innerHeight);
   cam.fitFov();
+  placeHello();
 });
 
-if (import.meta.env.DEV) window.__room = { cam, get room() { return room; } };
+if (import.meta.env.DEV) window.__room = { cam, get room() { return room; }, get blinds() { return blinds; } };
