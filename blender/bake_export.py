@@ -2,13 +2,17 @@
 
 Run on a freshly built room.blend:
   blender -b blender/room.blend --python blender/bake_export.py -- \
-      [--size 4096] [--shell-size 2048] [--samples 128] [--out public/models/room.glb]
+      [--size 4096] [--shell-size 2048] [--samples 128] [--out public/models/room.glb] \
+      [--light-dir public/textures/light]
 
 Pipeline:
   1. apply modifiers (bevels) so the baked UVs match the exported geometry
-  2. static meshes are joined (bake cost is per object), then unwrapped into two UV atlases:
-     "shell" (floor, walls, window) and "props" (everything else)
-  3. Cycles bakes direct + indirect light (no view-dependent gloss) into each atlas
+  2. static meshes are joined (bake cost is per object), then unwrapped into UV atlases:
+     "shell" (floor, walls, window), "props" (everything else) and "blinds"
+  3. Cycles bakes direct + indirect light (no view-dependent gloss) into each atlas, once per
+     blind position in STATES: "up" goes in the model, the others are saved to --light-dir.
+     The blind itself is baked hanging free, in bright and in dim daylight: gathered slats
+     would hide each other and bake black
   4. every baked mesh gets one flat material with its atlas
   5. hidden-from-camera parts (ceiling, front/right walls, wardrobe) are dropped after baking:
      they still bounce light into the bake but never show on the site
@@ -26,13 +30,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
 
+import blinds  # noqa: E402
 from lib import args  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 NO_BAKE = {"WindowView", "LaptopScreen", "KopiCup", "IceCubes", "DogPhotoPrint", "KoboScreen"}
-KEEP_ROOTS = {"Laptop", "BlogNotebook", "Speaker", "Kobo", "DeskFan", "EggChopeTissue", "KopiPeng"}
+KEEP_ROOTS = {"Laptop", "BlogNotebook", "Speaker", "Kobo", "DeskFan", "EggChopeTissue", "KopiPeng",
+              "Blinds", "ShelfTrailingPlant", "SillPlant_0", "SillPlant_1", "SillPlant_2"}
+DETAIL = {"EggChopeTissue": 2.0}
+# name: (blind position, atlas size relative to --size / --shell-size)
+# "half" and "down" are only ever seen for a moment, so they can be smaller
+STATES = {"up": (0.0, 1.0), "half": (0.5 * blinds.DOWN, 0.5), "down": (blinds.DOWN, 0.5),
+          "shut": (1.0, 0.75)}
 SHELL_COLLECTIONS = {"Room"}
 DROP_AFTER_BAKE_COLLECTIONS = {"Enclosure"}
 DROP_AFTER_BAKE_ROOTS = {"Wardrobe", "RacePoster"}
@@ -129,6 +140,11 @@ def unwrap(objs):
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0,
                              area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
     bpy.ops.uv.average_islands_scale()
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for ob in objs:  # small things with fine print get a bigger share of the atlas
+        for loop in ob.data.uv_layers["bake"].data if ob.name in DETAIL else ():
+            loop.uv = loop.uv * DETAIL[ob.name]
+    bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.uv.pack_islands(rotate=True, margin=0.003)
     bpy.ops.object.mode_set(mode="OBJECT")
 
@@ -178,6 +194,15 @@ def bake_group(name, objs, size, samples):
     return baked
 
 
+def save_webp(img, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    sc = bpy.context.scene
+    settings = sc.render.image_settings
+    settings.file_format, settings.color_mode, settings.quality = "WEBP", "RGB", 88
+    img.save_render(path, scene=sc)
+    settings.file_format = "PNG"
+
+
 def flat_material(name, img):
     m = bpy.data.materials.new(name)
     nt = m.node_tree
@@ -202,7 +227,8 @@ def assign_baked(objs, m):
 def main():
     a = args()
     size = int(a.get("size", 4096))
-    sizes = {"props": size, "shell": int(a.get("shell-size", max(512, size // 2)))}
+    sizes = {"props": size, "shell": int(a.get("shell-size", max(512, size // 2))),
+             "blinds": size // 4}
     samples = int(a.get("samples", 128))
     out = os.path.abspath(a.get("out", os.path.join(ROOT, "public", "models", "room.glb")))
 
@@ -226,10 +252,11 @@ def main():
     meshes = [ob for ob in bpy.data.objects if ob.type == "MESH"]
     apply_modifiers(meshes)
     bakeable = [ob for ob in meshes if ob.name not in NO_BAKE and ob not in drop]
-    shell = [ob for ob in bakeable if in_collections(ob, SHELL_COLLECTIONS)]
-    props = [ob for ob in bakeable if ob not in shell]
+    blind = [ob for ob in bakeable if root_of(ob).name == "Blinds"]
+    shell = [ob for ob in bakeable if in_collections(ob, SHELL_COLLECTIONS) and ob not in blind]
+    props = [ob for ob in bakeable if ob not in shell and ob not in blind]
 
-    groups = {"shell": shell, "props": props}
+    groups = {"shell": shell, "props": props, "blinds": blind}
     log(f"modifiers applied; faces: {sum(len(o.data.polygons) for o in bakeable)}")
     # join static meshes per atlas; clickable / animated hierarchies stay separate
     for name, objs in list(groups.items()):
@@ -248,7 +275,20 @@ def main():
     for name, objs in groups.items():
         unwrap(objs)
         log(f"unwrapped {name}")
-    images = {name: bake_group(name, objs, sizes[name], samples) for name, objs in groups.items()}
+    light_dir = os.path.abspath(a.get("light-dir",
+                                      os.path.join(ROOT, "public", "textures", "light")))
+    images = {}
+    jobs = [("blinds", "up", 1.0, 0.0, 1.0), ("blinds", "shut", 1.0, 1.0, 1.0)]
+    jobs += [(name, state, position, position, scale)
+             for state, (position, scale) in STATES.items() for name in ("shell", "props")]
+    for name, state, position, daylight, scale in jobs:
+        blinds.pose(position, daylight)
+        img = bake_group(f"{name}_{state}", groups[name], int(sizes[name] * scale), samples)
+        if state == "up":
+            images[name] = img
+        else:
+            save_webp(img, os.path.join(light_dir, f"{name}_{state}.webp"))
+    blinds.pose(1.0)  # the site reads each slat's hanging height and tilt from the model
     for name, objs in groups.items():
         assign_baked(objs, flat_material(f"baked_{name}", images[name]))
 
