@@ -6,9 +6,10 @@ dog_photo.jpg: cropped from textures/dog.jpg (3:2 landscape, tight on the dog so
 background people are left out; saved without metadata). If dog.jpg is missing, a cartoon
 placeholder is drawn instead.
 """
+import math
 import os
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "textures")
@@ -70,9 +71,54 @@ def kobo_screen():
     img.save(os.path.join(OUT, "kobo_screen.png"))
 
 
+def tissue_wrap():
+    """Printed film of the tissue packet: white and gold leafy sprigs on pink, and a label."""
+    W, H = 1320, 820
+    k = 2  # drawn large, then shrunk for smooth edges
+    img = Image.new("RGB", (W * k, H * k), (240, 160, 184))
+    d = ImageDraw.Draw(img)
+
+    def leaf(x, y, ang, ln, color):
+        pts = []
+        for i in range(25):
+            t = i / 24 * math.tau
+            a, b = math.cos(t) * ln / 2 + ln / 2, math.sin(t) * ln * 0.24 * math.sin(t / 2) ** 0.5
+            pts.append(((x + a * math.cos(ang) - b * math.sin(ang)) * k,
+                        (y + a * math.sin(ang) + b * math.cos(ang)) * k))
+        d.polygon(pts, fill=color)
+
+    slope = math.radians(-38)
+    for row, start in enumerate(range(-900, 1500, 120)):
+        color = (204, 158, 84) if row % 3 == 1 else (255, 250, 250)
+        pts = []
+        for i in range(60):
+            along = i * 32
+            wob = 12 * math.sin(along / 85 + row)
+            pts.append((start + along * math.cos(slope) - wob * math.sin(slope),
+                        H + 40 + along * math.sin(slope) + wob * math.cos(slope)))
+        d.line([(x * k, y * k) for x, y in pts], fill=color, width=5 * k)
+        for i, (x, y) in enumerate(pts[::2]):
+            leaf(x, y, slope + (0.85 if i % 2 else -0.85), 52, color)
+
+    # the label sits in front of the slit
+    cx = W // 2
+    d.rounded_rectangle([(cx - 235) * k, 385 * k, (cx + 235) * k, 640 * k], 26 * k,
+                        fill=(255, 250, 246))
+    d.rounded_rectangle([(cx - 220) * k, 400 * k, (cx + 220) * k, 535 * k], 18 * k,
+                        fill=(92, 134, 186))
+    for text, y, size, color in (("tissue", 462, 118, (255, 255, 255)),
+                                 ("soft  \u00b7  2 ply", 586, 58, (190, 84, 116))):
+        d.text((cx * k, y * k), text, fill=color, anchor="mm",
+               font=ImageFont.load_default(size * k))
+    d.rounded_rectangle([(cx - 215) * k, 305 * k, (cx + 215) * k, 330 * k], 12 * k,
+                        fill=(214, 122, 150))                                     # the slit
+    img.resize((W, H), Image.LANCZOS).save(os.path.join(OUT, "tissue_wrap.png"))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     kobo_screen()
+    tissue_wrap()
     if not dog_photo():
         dog_placeholder()
     print("wrote", OUT)

@@ -1,7 +1,7 @@
 """Builds the cosy bedroom scene.
 
 Run:  blender -b --factory-startup --python blender/build_room.py -- \
-          --save blender/room.blend [--render out.png] [--cam hero|desk|overview]
+          --save blender/room.blend [--render out.png] [--cam hero|desk|overview] [--blinds 0..1]
 
 Coordinates: metres, Z up. The focal corner is the back-left corner at (-3, 3):
   back wall  : inner face y = 3   (desk + hutch along it, starting at the corner)
@@ -16,6 +16,9 @@ Interactive objects the website raycasts against (keep these names stable):
   Speaker         -> music
   Kobo            -> reading list
   KoboScreen      -> the e-reader's screen plane
+  Blinds          -> raises / lowers the blind (BlindRail, BlindTapes, BlindSlat_*)
+
+Swayed by the website: ShelfTrailingPlant, SillPlant_*
 
 Easter eggs (the website can make these clickable for a little message):
   EggChopeTissue  tissue packet "choping" the swivel chair
@@ -24,11 +27,13 @@ import math
 import os
 import random
 import sys
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
 
+import blinds  # noqa: E402
 from lib import (NodeKit, add_bevel, area, args, bm_box, bm_cyl, bm_ring, bm_segment,  # noqa: E402
                  bm_sphere, box,
                  collection, eevee, empty, hexc, look_at, mat, obj_from_bm, point, render,
@@ -55,6 +60,7 @@ def materials():
     M["wall_edge"] = mat("wall_edge", "#E6D5BC", 0.9)
     M["white"] = mat("white_paint", "#FAF7F1", 0.55)
     M["deskwhite"] = mat("desk_white", "#F6F3EE", 0.45)
+    M["slat"] = translucent_mat("blind_slat", "#FAF5EA", 0.3)
     M["oak"] = mat("oak", "#D2A878", 0.55)
     M["walnut"] = mat("walnut", "#8C5E3C", 0.55)
     M["linen"] = mat("linen", "#F4EFE6", 0.95)
@@ -77,8 +83,6 @@ def materials():
     M["silver"] = mat("silver", "#C9CDD3", 0.35, 0.6)
     M["laptop_black"] = mat("laptop_black", "#26272B", 0.45, 0.2)
     M["keys"] = mat("laptop_keys", "#141518", 0.6)
-    M["lamp_black"] = mat("lamp_black", "#2B2B2E", 0.5, 0.1)
-    M["led"] = mat("led_strip", "#FFF4E0", 0.4, emit="#FFE4BC", strength=14)
     M["screen"] = mat("screen", "#1E2B40", 0.3, emit="#3D5A85", strength=1.5)
     M["bulb"] = mat("bulb", "#FFE7B5", 0.5, emit="#FFD58A", strength=12)
     M["fairy"] = mat("fairy", "#FFE7B5", 0.5, emit="#FFC96B", strength=18)
@@ -94,6 +98,20 @@ def materials():
               "#F1EBDD", "#4F7A5A"):
         M.setdefault("books", []).append(mat(f"book_{c[1:]}", c, 0.8))
     M["floor"] = floor_mat()
+
+
+def translucent_mat(name, color, amount):
+    """Matt surface that glows a little when lit from behind."""
+    m = mat(name, color, 0.7)
+    nt = m.node_tree
+    tr = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    tr.inputs["Color"].default_value = (*hexc(color), 1)
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    mix.inputs[0].default_value = amount
+    nt.links.new(nt.nodes["Principled BSDF"].outputs[0], mix.inputs[1])
+    nt.links.new(tr.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
+    return m
 
 
 def floor_mat():
@@ -144,11 +162,21 @@ def shell(col):
     x = -3 - T / 2
     y0, y1 = WIN_Y
     z0, z1 = WIN_Z
+    # one seamless slab with a hole for the window, running on into the back wall so the
+    # corner has no gap either
+    ys, zs = (-3.0, y0, y1, 3 + T / 2), (0, z0, z1, H)
     bm = bmesh.new()
-    bm_box(bm, (T, y0 + 3.0, H), (x, (y0 - 3.0) / 2, H / 2))
-    bm_box(bm, (T, 3.0 - y1, H), (x, (y1 + 3.0) / 2, H / 2))
-    bm_box(bm, (T, y1 - y0, z0), (x, (y0 + y1) / 2, z0 / 2))
-    bm_box(bm, (T, y1 - y0, H - z1), (x, (y0 + y1) / 2, (H + z1) / 2))
+    v = {(s, i, k): bm.verts.new((x + s * T / 2, ys[i], zs[k]))
+         for s in (-1, 1) for i in range(4) for k in range(4)}
+    solid = {(i, k) for i in range(3) for k in range(3)} - {(1, 1)}
+    for i, k in solid:
+        ring = ((i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1))
+        bm.faces.new([v[1, *c] for c in ring])
+        bm.faces.new([v[-1, *c] for c in reversed(ring)])
+        for (a, b), beside in zip(zip(ring, ring[1:] + ring[:1]),
+                                  ((i, k - 1), (i + 1, k), (i, k + 1), (i - 1, k))):
+            if beside not in solid:
+                bm.faces.new((v[1, *b], v[1, *a], v[-1, *a], v[-1, *b]))
     obj_from_bm("LeftWall", bm, [M["wall"]], col)
 
     box("Baseboard_back", (6.0, 0.03, 0.1), (0, 2.985, 0.05), M["white"], col)
@@ -181,8 +209,32 @@ def enclosure(col):
     box("Ceiling", (6.3, 6.3, 0.1), (0, 0, H + 0.05), M["white"], col)
 
 
+def venetian_blind(col, y0, y1):
+    """Hangs between the window jambs. Every slat is its own object so the site can move it."""
+    yc, w = (y0 + y1) / 2, y1 - y0 - 0.012
+    root = empty("Blinds", (0, 0, 0), col=col)
+    bm = bmesh.new()
+    bm_box(bm, (0.034, w, 0.029), (blinds.X, yc, blinds.TOP + 0.0145), mi=0)
+    cy = y1 - 0.03                                                             # pull cord
+    bm_cyl(bm, 0.0022, 0.42, (blinds.X + 0.027, cy, blinds.TOP - 0.2), segs=6, mi=1)
+    bm_cyl(bm, 0.009, 0.035, (blinds.X + 0.027, cy, blinds.TOP - 0.425), segs=10, r2=0.004,
+           mi=2)
+    obj_from_bm("BlindHead", bm, [M["white"], M["oat"], M["oak"]], col, parent=root)
+    for i in range(blinds.SLATS):
+        box(f"BlindSlat_{i}", (0.034, w, 0.0018), (blinds.X, yc, blinds.hang_z(i)), M["slat"],
+            col, parent=root)
+    box("BlindRail", (0.034, w, 0.012), (blinds.X, yc, blinds.BOTTOM), M["white"], col,
+        parent=root)
+    drop = blinds.TOP - blinds.BOTTOM
+    bm = bmesh.new()
+    for ty in (y0 + 0.14, yc, y1 - 0.14):
+        bm_box(bm, (0.0015, 0.008, drop), (0.0178, ty, -drop / 2))
+    obj_from_bm("BlindTapes", bm, [M["oat"]], col, smooth=False,
+                loc=(blinds.X, 0, blinds.TOP), parent=root)
+
+
 def window(col):
-    """Low sliding HDB window on the left wall, blinds pulled up, grille outside."""
+    """Low sliding HDB window on the left wall, grille outside."""
     y0, y1 = WIN_Y
     z0, z1 = WIN_Z
     x = -3 - T / 2
@@ -204,18 +256,7 @@ def window(col):
     bm_box(bm, (0.016, y1 - y0, 0.016), (x - 0.08, yc, zc))
     obj_from_bm("WindowFrame", bm, [M["white"]], col)
 
-    # venetian blinds pulled all the way up
-    bw = y1 - y0 + 0.04
-    bm = bmesh.new()
-    bm_box(bm, (0.06, bw, 0.05), (-2.92, yc, z1 + 0.03), mi=0)
-    for i in range(8):
-        bm_box(bm, (0.055, bw - 0.01, 0.005), (-2.92, yc, z1 - 0.002 - i * 0.011), mi=0)
-    bm_box(bm, (0.058, bw, 0.018), (-2.92, yc, z1 - 0.1), mi=0)
-    for cy in (y0 + 0.12, y1 - 0.12):
-        bm_box(bm, (0.062, 0.012, 0.13), (-2.92, cy, z1 - 0.04), mi=1)
-    bm_cyl(bm, 0.0025, 0.5, (-2.885, y1 - 0.05, z1 - 0.28), segs=6, mi=1)
-    bm_cyl(bm, 0.009, 0.035, (-2.885, y1 - 0.05, z1 - 0.54), segs=10, r2=0.004, mi=2)
-    obj_from_bm("Blinds", bm, [M["white"], M["oat"], M["oak"]], col)
+    venetian_blind(col, y0 + f, y1 - f)
 
     # the Singapore view: an emissive picture just outside the window
     img_path = os.path.join(HERE, "textures", "sg_view.png")
@@ -273,7 +314,6 @@ def desk(col):
     windowsill_plants(col)
     kobo(col)
 
-    modern_lamp(col)
     speaker(col)
     desk_fan(col)
 
@@ -309,6 +349,10 @@ def image_mat(name, filenames, rough=0.5):
         if os.path.exists(path):
             tex = m.node_tree.nodes.new("ShaderNodeTexImage")
             tex.image = bpy.data.images.load(path)
+            # by name: when baking, the default UV map is the atlas one
+            uv = m.node_tree.nodes.new("ShaderNodeUVMap")
+            uv.uv_map = "UVMap"
+            m.node_tree.links.new(uv.outputs["UV"], tex.inputs["Vector"])
             m.node_tree.links.new(tex.outputs["Color"],
                                   m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
             break
@@ -389,13 +433,85 @@ def dog_photo(col):
 
 
 def easter_eggs(col):
-    # "chope" tissue packet reserving the chair
+    """The "chope" tissue packet reserving the chair: a soft flat pack in a clear sleeve, with
+    one sheet pulled up through the slit behind its label."""
     chair = bpy.data.objects["SwivelChair"]
+    L, W, TH = 0.066, 0.041, 0.021      # half length, half width, thickness
+
+    def top_z(u, v):
+        """Height of the soft top surface at u, v in -1..1."""
+        base = max(0.0, (1 - abs(u) ** 10) * (1 - abs(v) ** 8)) ** 0.45
+        sag = 0.0012 * (u * u + v * v)
+        crinkle = 0.0004 * math.sin(v * 13 + u * 5) * abs(u) ** 2
+        return TH * (0.5 + 0.5 * base) + (crinkle - sag) * base
+
     bm = bmesh.new()
-    bm_box(bm, (0.11, 0.055, 0.022), (0, 0, 0.011), mi=0)
-    bm_box(bm, (0.112, 0.02, 0.0225), (0, 0, 0.011), mi=1)
-    obj_from_bm("EggChopeTissue", bm, [M["paper"], mat("tissue_print", "#E07A93", 0.7)], col,
-                loc=(0.07, 0.06, 0.525), rot=(0, 0, R(24)), parent=chair)
+    uv = bm.loops.layers.uv.new("UVMap")
+    nu, nv = 44, 28
+    # rows bunch up towards the edges, where the surface turns over
+    grid_u = [math.sin((i / nu - 0.5) * math.pi) for i in range(nu + 1)]
+    grid_v = [math.sin((j / nv - 0.5) * math.pi) for j in range(nv + 1)]
+    top, bot, coord = {}, {}, {}
+    for i, u in enumerate(grid_u):
+        for j, v in enumerate(grid_v):
+            z = top_z(u, v)
+            top[i, j] = bm.verts.new((u * L, v * W, z))
+            rim = i in (0, nu) or j in (0, nv)
+            bot[i, j] = top[i, j] if rim else bm.verts.new((u * L, v * W, TH - z))
+            coord[top[i, j]] = coord[bot[i, j]] = ((u + 1) / 2, (v + 1) / 2)
+    for i in range(nu):
+        for j in range(nv):
+            ring = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))
+            for f in (bm.faces.new([top[k] for k in ring]),
+                      bm.faces.new([bot[k] for k in reversed(ring)])):
+                for loop in f.loops:
+                    loop[uv].uv = coord[loop.vert]
+    # the clear sleeve sticks out past the paper at both ends, pressed flat and a bit wavy
+    for s in (-1, 1):
+        n = 16
+        rows = []
+        for x, dz in ((L - 0.002, 0.0006), (L + 0.007, 0.0004)):
+            rows.append([[bm.verts.new((s * x, (k / n * 2 - 1) * W * 0.97,
+                                        TH / 2 + 0.0009 * math.sin(k * 1.3 + s) + side * dz))
+                          for k in range(n + 1)] for side in (-1, 1)])
+        (in_lo, in_hi), (out_lo, out_hi) = rows
+        for k in range(n):
+            quads = [(in_hi[k], out_hi[k], out_hi[k + 1], in_hi[k + 1]),
+                     (in_lo[k + 1], out_lo[k + 1], out_lo[k], in_lo[k]),
+                     (out_hi[k], out_lo[k], out_lo[k + 1], out_hi[k + 1])]
+            for q in quads:
+                bm.faces.new(q if s > 0 else q[::-1]).material_index = 1
+    packet = obj_from_bm("EggChopeTissue", bm,
+                         [image_mat("tissue_wrap", ["tissue_wrap.png"], 0.4),
+                          mat("tissue_sleeve", "#F3E4E8", 0.3)],
+                         col, loc=(0.03, 0.02, 0.525), rot=(0, 0, R(58)), parent=chair)
+
+    # one big sheet: pinched at the slit, opening into broad folds with two loose corners
+    bm = bmesh.new()
+    ns, nr = 64, 24
+    slit_v = 0.22
+    base = top_z(0, slit_v) - 0.002
+    for y0, lean, hgt, wide, phase in ((0.0, 0.012, 0.060, 0.036, 0.0),
+                                       (0.004, 0.022, 0.044, 0.030, 2.1)):
+        g = {}
+        for i in range(ns + 1):
+            for j in range(nr + 1):
+                s, r = i / ns * 2 - 1, j / nr
+                fold = math.sin(s * 4.2 + 0.6 + phase) + 0.3 * math.sin(s * 11 + phase)
+                # corners reach up on the left and flop outwards on the right
+                rise = hgt * (0.8 + 0.16 * math.cos(s * 5.2 + 1.1 + phase) - 0.10 * s)
+                flop = 0.010 * max(0.0, abs(s) - 0.55) / 0.45 * r ** 3
+                g[i, j] = bm.verts.new((s * (0.019 + (wide - 0.019) * r ** 0.8),
+                                        slit_v * W + y0 + lean * r ** 1.6
+                                        + 0.0075 * fold * r ** 0.8 - flop,
+                                        base + rise * r - flop * 0.9))
+        for i in range(ns):
+            for j in range(nr):
+                bm.faces.new((g[i, j], g[i + 1, j], g[i + 1, j + 1], g[i, j + 1]))
+    sheets = obj_from_bm("TissueSheets", bm, [mat("tissue_white", "#FFFFFF", 1.0)], col,
+                         parent=packet)
+    md = sheets.modifiers.new("Thickness", "SOLIDIFY")
+    md.thickness = 0.0008
 
 
 def swivel_chair(col, xy, rz):
@@ -420,7 +536,8 @@ def swivel_chair(col, xy, rz):
 
 
 def laptop(col):
-    root = empty("Laptop", (-2.18, 2.5, DESK_TOP), (0, 0, R(12)), col)
+    root = empty("Laptop", (-2.2, 2.51, DESK_TOP), (0, 0, R(12)), col)
+    root.scale = (1.2, 1.2, 1.2)
     bm = bmesh.new()
     bm_box(bm, (0.34, 0.24, 0.016), (0, 0, 0.008), mi=0)
     bm_box(bm, (0.3, 0.11, 0.002), (0, 0.035, 0.0165), mi=1)
@@ -431,12 +548,12 @@ def laptop(col):
     box("LaptopBezel", (0.33, 0.001, 0.22), (0, -0.0005, 0.115), M["keys"], col,
         parent=lid)
     # The page plane: website maps the projects page here. Faces -Y (towards the chair).
-    flat_plane("LaptopScreen", 0.304, 0.19, "-y", [M["screen"]], col, (0, -0.0015, 0.118),
+    flat_plane("LaptopScreen", 0.32, 0.2, "-y", [M["screen"]], col, (0, -0.0015, 0.118),
                parent=lid)
 
 
 def notebook(col):
-    root = empty("BlogNotebook", (-1.83, 2.45, DESK_TOP), (0, 0, R(-10)), col)
+    root = empty("BlogNotebook", (-1.8, 2.45, DESK_TOP), (0, 0, R(-10)), col)
     bm = bmesh.new()
     bm_box(bm, (0.21, 0.28, 0.006), (0, 0, 0.003), mi=0)
     bm_box(bm, (0.2, 0.27, 0.022), (0.004, 0, 0.017), mi=1)
@@ -451,7 +568,7 @@ def notebook(col):
     bm_cyl(bm, 0.006, 0.15, (0, 0, 0), (R(90), 0, 0), segs=12, mi=0)
     bm_cyl(bm, 0.006, 0.015, (0, -0.0825, 0), (R(90), 0, 0), segs=12, r2=0.001, mi=1)
     obj_from_bm("Pen", bm, [M["fanblue"], M["charcoal"]], col,
-                loc=(-1.8, 2.44, DESK_TOP + 0.043), rot=(0, 0, R(-35)))
+                loc=(-1.77, 2.44, DESK_TOP + 0.043), rot=(0, 0, R(-35)))
 
 
 DIGITS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd",
@@ -480,7 +597,7 @@ def digital_clock(col, text=" 430"):
 
 def kopi_peng(col):
     """Iced kopi in a takeaway cup with a straw."""
-    root = empty("KopiPeng", (-1.56, 2.52, DESK_TOP), col=col)
+    root = empty("KopiPeng", (-1.51, 2.36, DESK_TOP), col=col)
     cup = mat("cup_plastic", "#F4F7F8", 0.08)
     cup.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.3
     try:
@@ -511,24 +628,6 @@ def kopi_peng(col):
     obj_from_bm("Straw", bm, [straw], col, parent=root)
 
 
-def modern_lamp(col):
-    """Minimal LED task lamp: round base, slim upright, long flat head with a light strip."""
-    root = empty("DeskLamp", (-2.8, 2.66, DESK_TOP), (0, 0, R(-35)), col)
-    bm = bmesh.new()
-    bm_cyl(bm, 0.07, 0.018, (0, 0, 0.009), segs=40)
-    bm_cyl(bm, 0.011, 0.42, (0, 0, 0.228), segs=16)
-    bm_sphere(bm, 0.018, (0, 0, 0.44), subdiv=2)
-    bm_box(bm, (0.34, 0.05, 0.022), (0.16, 0, 0.452), rot=(0, R(4), 0))
-    obj_from_bm("DeskLampBody", bm, [M["lamp_black"]], col, parent=root)
-    box("DeskLampLED", (0.3, 0.026, 0.003), (0.175, 0, 0.4425), M["led"], col,
-        rot=(0, R(4), 0), parent=root)
-    import mathutils
-    head = root.matrix_world @ mathutils.Vector((0.18, 0, 0.42))
-    bpy.context.view_layer.update()
-    head = root.matrix_world @ mathutils.Vector((0.18, 0, 0.42))
-    point("DeskLampLight", tuple(head), "#FFE2B8", 6, 0.08, col)
-
-
 def desk_fan(col):
     """Small desk fan. Animated on the website:
       FanHead   oscillates side to side about its local Z (Blender) / Y (three.js)
@@ -543,7 +642,7 @@ def desk_fan(col):
     except Exception:
         pass
 
-    root = empty("DeskFan", (-2.52, 2.42, DESK_TOP), (0, 0, R(32)), col)
+    root = empty("DeskFan", (-2.8, 2.52, DESK_TOP), (0, 0, R(38)), col)
     bm = bmesh.new()
     bm_cyl(bm, 0.075, 0.022, (0, 0, 0.011), segs=40)
     bm_cyl(bm, 0.012, 0.17, (0, 0, 0.105), segs=16)
@@ -599,7 +698,7 @@ def speaker(col):
 
 
 def tiny_plant(col, name, loc, kind, pot_mat, r=0.04, rz=0.0):
-    rnd = random.Random(hash(name) & 0xFFFF)
+    rnd = random.Random(zlib.crc32(name.encode()))
     bm = bmesh.new()
     bm_cyl(bm, r, r * 1.5, (0, 0, r * 0.75), segs=24, r2=r * 0.82, mi=0)
     bm_cyl(bm, r * 0.88, 0.004, (0, 0, r * 1.48), segs=24, mi=1)
@@ -644,13 +743,13 @@ def windowsill_plants(col):
     for i, (y, kind, pm) in enumerate(((1.25, "succulent", M["potcream"]),
                                        (1.45, "cactus", M["potblue"]),
                                        (1.88, "leafy", M["pot"]))):
-        tiny_plant(col, f"SillPlant_{i}", (-2.95, y, sill_z), kind, pm, r=0.032)
+        tiny_plant(col, f"SillPlant_{i}", (-2.935, y, sill_z), kind, pm, r=0.032)
 
 
 def kobo(col):
     """Black Kobo e-reader propped up on the windowsill, screen facing the room."""
     sill_z = WIN_Z[0] - 0.0025
-    root = empty("Kobo", (-2.955, 1.66, sill_z + 0.002), (0, R(-12), 0), col)
+    root = empty("Kobo", (-2.94, 1.66, sill_z + 0.002), (0, R(-12), 0), col)
     bm = bmesh.new()
     bm_box(bm, (0.009, 0.112, 0.155), (0, 0, 0.0775))
     obj_from_bm("KoboBody", bm, [mat("kobo_black", "#1C1C1E", 0.55)], col, parent=root)
@@ -709,7 +808,7 @@ def monstera(col, loc):
 
 def workout(col):
     """Yoga mat under the window with dumbbells and a kettlebell."""
-    mat_root = empty("YogaMat", (-2.86, 0.95, 0), (0, R(-8), 0), col)
+    mat_root = empty("YogaMat", (-2.848, 0.95, 0), (0, R(-8), 0), col)
     bm = bmesh.new()
     bm_cyl(bm, 0.065, 0.62, (0, 0, 0.31), segs=32, mi=0)                      # rolled mat
     bm_cyl(bm, 0.02, 0.0025, (0, 0, 0.621), segs=16, mi=1)                    # spiral core
@@ -719,7 +818,7 @@ def workout(col):
                                     M["charcoal"]], col, parent=mat_root)
     box("YogaBlock", (0.23, 0.15, 0.08), (-2.62, 1.12, 0.04), M["cork"], col,
         rot=(0, 0, R(-20)))
-    for i, (x, y, rz) in enumerate(((-2.55, 1.42, 70), (-2.48, 1.24, 85))):
+    for i, (x, y, rz) in enumerate(((-2.52, 1.45, 70), (-2.375, 1.25, 85))):
         bm = bmesh.new()
         bm_cyl(bm, 0.017, 0.2, (0, 0, 0), (0, R(90), 0), segs=12, mi=1)
         for dx in (-0.13, 0.13):
@@ -854,9 +953,10 @@ def elsewhere(col):
 
 # ------------------------------------------------------------------ softening
 
-SKIP_SOFTEN = {"WindowView", "LaptopScreen", "ClockDigits", "FairyWire", "Floor", "FloorSlab",
+SKIP_SOFTEN = {"LeftWall", "BackWall", "WindowView", "LaptopScreen", "ClockDigits", "FairyWire", "Floor", "FloorSlab",
                "FanGuard", "DogPhotoPrint", "DogPhotoMat", "YarnBall", "YarnBasket",
-               "PencilCup", "KoboScreen", "ShelfTrailingPlant", "ShelfCeramicCat", "ShelfCandle"}
+               "PencilCup", "KoboScreen", "EggChopeTissue", "TissueSheets",
+               "ShelfTrailingPlant", "ShelfCeramicCat", "ShelfCandle"}
 
 
 def soften():
@@ -880,9 +980,9 @@ def soften():
 
 def lighting(scene, col):
     # warm afternoon sun through the left window, landing on the floor by the desk
-    sun("Sun", (0.8, 0.25, -0.6), "#FFD29E", 5.0, angle_deg=1.5, col=col)
-    area("Fill", (0.6, -0.6, 2.8), (-2.4, 2.4, 0.6), "#FFE6CC", 180, size=3.0, col=col)
-    area("WindowGlow", (-2.75, 1.35, 1.25), (0.0, 1.35, 0.9), "#CFE6FF", 50, size=1.2, col=col)
+    sun("Sun", (0.8, 0.25, -0.6), "#FFD29E", 3.6, angle_deg=1.5, col=col)
+    area("Fill", (0.6, -0.6, 2.8), (-2.4, 2.4, 0.6), "#FFE6CC", 108, size=3.0, col=col)
+    area("WindowGlow", (-2.75, 1.35, 1.25), (0.0, 1.35, 0.9), "#CFE6FF", 28, size=1.2, col=col)
     w = bpy.data.worlds.new("Ambient")
     scene.world = w
     bg = w.node_tree.nodes["Background"]
@@ -933,6 +1033,7 @@ def main():
     easter_eggs(furn)
     soften()
     lighting(scene, lights)
+    blinds.pose(float(a.get("blinds", 0)))
 
     cam = a.get("cam", "hero")
     if cam == "overview":
