@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
 
-from lib import (NodeKit, add_bevel, args, bm_box, bm_cyl, bm_sphere, box, camera,  # noqa: E402
+from lib import (NodeKit, add_bevel, args, bm_box, bm_cyl, bm_segment, bm_sphere, box, camera,  # noqa: E402
                  collection, eevee, empty, hexc, mat, obj_from_bm, render, reset, sun)
 
 FLOOR_H = 2.8
@@ -130,17 +130,28 @@ def hdb_block(col, name, cx, cy, length, depth, floors, color, rot_z=0.0, lift=3
 
 
 def rain_trees(col, spots, mats):
+    """Rain trees: a short trunk forking into a wide umbrella of small leafy puffs."""
+    rnd = random.Random(12)
     trunk = bmesh.new()
     canopy = bmesh.new()
     for (x, y, s) in spots:
-        bm_cyl(trunk, 0.35 * s, 5.5 * s, (x, y, 2.75 * s), segs=8, r2=0.22 * s)
+        fork = (x, y, 3.0 * s)
+        bm_cyl(trunk, 0.42 * s, 3.2 * s, (x, y, 1.6 * s), segs=12, r2=0.3 * s)
+        spin = rnd.random() * math.tau
         for i in range(5):
-            a = i / 5 * math.tau + random.random()
-            rr = random.uniform(1.5, 3.2) * s
-            bm_sphere(canopy, random.uniform(3.0, 4.2) * s,
-                      (x + math.cos(a) * rr, y + math.sin(a) * rr,
-                       random.uniform(6.0, 7.2) * s),
-                      scale=(1, 1, 0.45), subdiv=2, mi=i % 2)
+            a = spin + i / 5 * math.tau
+            bm_segment(trunk, fork, (x + math.cos(a) * 2.9 * s, y + math.sin(a) * 2.9 * s, 6.0 * s),
+                       0.15 * s, segs=8, stretch=1.05)
+        # rings of puffs from the rim up to the crown, following a shallow dome
+        for n, ring, z, r in ((13, 4.7, 6.1, 1.15), (10, 3.4, 6.9, 1.45), (6, 1.9, 7.6, 1.6),
+                              (1, 0.0, 7.9, 1.7)):
+            for i in range(n):
+                a = spin + (i + rnd.uniform(-0.2, 0.2)) / n * math.tau
+                d = ring * rnd.uniform(0.92, 1.08)
+                bm_sphere(canopy, r * rnd.uniform(0.9, 1.12) * s,
+                          (x + math.cos(a) * d * s, y + math.sin(a) * d * s,
+                           (z + rnd.uniform(-0.2, 0.2)) * s),
+                          scale=(1, 1, 0.8), subdiv=3, mi=1 if rnd.random() < 0.3 else 0)
     obj_from_bm("tree_trunks", trunk, [mats["trunk"]], col)
     obj_from_bm("tree_canopy", canopy, [mats["leaf1"], mats["leaf2"]], col)
 
