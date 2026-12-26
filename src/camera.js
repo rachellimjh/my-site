@@ -53,11 +53,17 @@ export function createCamera(canvas) {
     mesh.localToWorld(center);
     const scale = new THREE.Vector3();
     mesh.getWorldScale(scale);
-    const w = size.x * scale.x;
-    const h = size.y * scale.y;
+    // planes may be modelled facing any axis: the flat one is the way they face
+    const faces = ['x', 'y', 'z'].reduce((a, b) => (size[b] < size[a] ? b : a));
+    const across = faces === 'x' ? 'z' : 'x';
+    const up = faces === 'y' ? 'z' : 'y';
+    const w = size[across] * scale[across];
+    const h = size[up] * scale[up];
     const q = new THREE.Quaternion();
     mesh.getWorldQuaternion(q);
-    const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+    const normal = new THREE.Vector3();
+    normal[faces] = 1;
+    normal.applyQuaternion(q);
     if (normal.dot(new THREE.Vector3().subVectors(camera.position, center)) < 0) normal.negate();
 
     const vfov = THREE.MathUtils.degToRad(camera.fov);
@@ -115,7 +121,7 @@ export function createCamera(canvas) {
     });
   }
 
-  return { camera, controls, fitFov, focusOn, fly, goHome, intro, isFocused: () => !!saved };
+  return { camera, controls, fitFov, focusOn, fly, goHome, intro };
 }
 
 const xyz = (v) => ({ x: v.x, y: v.y, z: v.z });
