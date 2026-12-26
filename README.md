@@ -1,7 +1,8 @@
 # my room
 
 A personal site you walk into: a cosy HDB bedroom built in Blender and brought to life with three.js.
-Click the laptop for projects, the notebook for the blog, the Kobo for the reading list and the speaker for music.
+Click the laptop for projects, the notebook for the blog, the Kobo for the reading list and the speaker for a surprise.
+Click the window to lower or raise the blind; the room's lighting follows it.
 
 ## Run it
 
@@ -15,11 +16,11 @@ npm run build    # static site in dist/
 
 | What | Where |
 | --- | --- |
-| name, tagline, playlist | `content/site.json` |
+| greeting on the wall | `content/site.json` |
+| about me and contact (on the laptop) | `content/laptop.json` |
 | projects (on the laptop) | `content/projects.json`: `links` is a list of `{ "label": "github", "href": "..." }` |
 | blog posts (the notebook) | `content/blog/YYYY-MM-DD-slug.md`, starting with `title:` and `date:` front matter |
 | reading list (the Kobo) | `content/reading.json`: `progress` is 0 to 1 |
-| songs (the speaker) | audio files in `public/music/`, listed in `content/site.json` as `{ "title", "artist", "src": "/music/file.mp3" }` |
 
 ## Rebuild the room
 
@@ -40,10 +41,13 @@ python blender/make_textures.py
 "$BLENDER" -b --factory-startup --python blender/build_room.py -- \
     --save blender/room.blend --cam hero --render blender/previews/room_hero.png
 
-# 4. bake the lighting and export public/models/room.glb (about half an hour on CPU)
+# 4. bake the lighting for each blind position and export public/models/room.glb and
+#    public/textures/light/ (roughly 35 minutes on CPU; try --size 1024 --shell-size 1024
+#    --samples 8 first for a one-minute draft)
 "$BLENDER" -b blender/room.blend --python blender/bake_export.py -- \
     --size 4096 --shell-size 2048 --samples 64
 ```
 
 Object names the site relies on (clickable or animated) are listed at the top of
-`blender/build_room.py` and in `src/room.js`.
+`blender/build_room.py` and in `src/room.js`. How the blind moves is defined in both
+`blender/blinds.py` and `src/blinds.js`.
