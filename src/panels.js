@@ -1,41 +1,8 @@
 import { marked } from 'marked';
-import projects from '../content/projects.json';
 import reading from '../content/reading.json';
 
-const esc = (s = '') =>
+export const esc = (s = '') =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-
-// ---------------------------------------------------------------- projects (on the laptop)
-
-/** The page shown on the laptop screen (a CSS3D element, 1280x800 css px). */
-export function projectsPage() {
-  const el = document.createElement('div');
-  el.className = 'laptop-page';
-  el.innerHTML = `
-    <header class="lp-bar">
-      <span class="lp-dots"><i></i><i></i><i></i></span>
-      <span class="lp-url">~/projects</span>
-    </header>
-    <main class="lp-body">
-      <h2>things i've made</h2>
-      <div class="lp-grid">
-        ${projects
-          .map(
-            (p) => `
-          <article class="lp-card">
-            <h3>${esc(p.title)}</h3>
-            <p>${esc(p.blurb)}</p>
-            <ul class="lp-tags">${(p.tags ?? []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-            ${(p.links ?? [])
-              .map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)} &rarr;</a>`)
-              .join(' ')}
-          </article>`,
-          )
-          .join('')}
-      </div>
-    </main>`;
-  return el;
-}
 
 // ---------------------------------------------------------------- blog (the notebook)
 
