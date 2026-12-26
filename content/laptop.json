@@ -1,0 +1,40 @@
+{
+  "about": {
+    "title": "Rachel Lim",
+    "lead": [
+      "**Rachel Lim** graduated from Nanyang Technological University in Singapore, with a Bachelors in Computing (Data Science and Artificial Intelligence). "
+    ],
+    "infobox": {
+      "image": "/textures/dog.jpg",
+      "caption": "The dog, who was more willing to be photographed",
+      "rows": [
+        ["Occupation", "AI engineer"],
+        ["Based in", "Singapore"],
+        ["Notable works", "[getting that bread](#project-getting-that-bread), [this room](#project-this-room)"],
+        ["Hobbies", "Gymming, reading, running, crochet"],
+        ["Contact", "[See here](#contact)"]
+      ]
+    },
+    "sections": [
+      {
+        "title": "Projects",
+        "text": [
+          "Rachel's published works include [getting that bread](#project-getting-that-bread), which reads job application emails and keeps track of them in a spreadsheet, and [this room](#project-this-room), the website in which this article appears."
+        ]
+      },
+      {
+        "title": "Interests",
+        "text": [
+          "Nature (touch grass), going to the gym, reading, running, arts."
+        ]
+      }
+    ]
+  },
+  "contact": {
+    "heading": "Contact",
+    "links": [
+      { "label": "LinkedIn", "text": "rachellim-linjiahuan", "href": "https://www.linkedin.com/in/rachellim-linjiahuan/" },
+      { "label": "GitHub", "text": "rachellimjh", "href": "https://github.com/rachellimjh" }
+    ]
+  }
+}

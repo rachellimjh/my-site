@@ -1,20 +1,82 @@
 [
   {
-    "title": "no rest days",
-    "blurb": "A fitness dashboard that pulls my Strava activities and charts training trends: weekly hours, HR zones, pace, cardiac drift and rest days.",
-    "tags": ["Next.js", "TypeScript", "Prisma", "Postgres", "Recharts"],
-    "links": []
+    "title": "getting that bread",
+    "blurb": "Logs my job applications to Google Sheets by reading my Gmail.",
+    "tags": ["Google Apps Script", "JavaScript", "DeepSeek", "Jev", "Langfuse"],
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/rachellimjh/getting-that-bread"
+      }
+    ]
   },
   {
-    "title": "jobtracker",
-    "blurb": "A Chrome extension and small local API that spots job pages, extracts the details (JSON-LD, site selectors, then an LLM fallback) and logs each application to Google Sheets with a screenshot.",
-    "tags": ["Chrome extension", "Node.js", "Express", "Google Sheets API", "Playwright"],
-    "links": []
+    "title": "recommendations & triage",
+    "blurb": "Recommends books and movies, and predicts illness from symptoms.",
+    "tags": ["Python", "Jupyter", "Streamlit"],
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/rachellimjh/SC4020-Projects"
+      },
+      {
+        "label": "Books and movies demo",
+        "href": "https://books-and-movies-reccomendation-system.streamlit.app/"
+      },
+      {
+        "label": "Triage demo",
+        "href": "https://healthcare-triaging-application.streamlit.app/"
+      }
+    ]
+  },
+  {
+    "title": "LooLah",
+    "blurb": "A mobile app for finding and rating nearby toilets.",
+    "tags": ["Java"],
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/rachellimjh/SC2006-LooLah"
+      }
+    ]
+  },
+  {
+    "title": "coffee vs tea",
+    "blurb": "What drives coffee and tea sales in the US.",
+    "tags": ["R", "RStudio"],
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/rachellimjh/MH3511-Project"
+      }
+    ]
+  },
+  {
+    "title": "customer personalities",
+    "blurb": "Predicts who will respond to a marketing campaign.",
+    "tags": ["Python", "Jupyter", "Random forest", "SVM", "K-means"],
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/rachellimjh/SC1015-Intro-to-Data-Science-and-AI-Mini-Project"
+      }
+    ]
+  },
+  {
+    "title": "FYP manager",
+    "blurb": "A command-line app for managing final year projects.",
+    "tags": ["Java"],
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/rachellimjh/SC2002-OOP-Project"
+      }
+    ]
   },
   {
     "title": "this room",
-    "blurb": "The site you're in. Modelled and lit in Blender with Python scripts, baked, and brought to life with three.js.",
-    "tags": ["Blender", "three.js", "Vite"],
+    "blurb": "The site you're in, modelled in Blender.",
+    "tags": ["Blender", "Python", "three.js", "Vite"],
     "links": []
   }
 ]
