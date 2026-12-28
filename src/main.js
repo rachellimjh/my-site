@@ -130,6 +130,9 @@ function setupLaptopPage() {
 // ---------------------------------------------------------------- focus + panels
 
 let openView = null;
+// on phones the laptop's page is unreadable at the size of its screen, so it fills the phone instead
+const isPhone = () => Math.min(innerWidth, innerHeight) < 600;
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 async function open(name) {
   if (openView) return;
@@ -139,8 +142,14 @@ async function open(name) {
   const n = room.nodes;
   if (name === 'Laptop') {
     await cam.focusOn(n.LaptopScreen, { fill: 0.86 });
-    laptopPage.visible = true;
-    $('css3d').classList.add('live');
+    if (isPhone()) {
+      laptopPage.element.classList.add('full');
+      $('phone').append(laptopPage.element);
+      $('phone').classList.add('live');
+    } else {
+      laptopPage.visible = true;
+      $('css3d').classList.add('live');
+    }
   } else if (name === 'BlogNotebook') {
     await peek(n.BlogNotebook, 0.55, 0.42);
     showPanel(blogPanel());
@@ -155,7 +164,15 @@ async function open(name) {
 async function close() {
   if (!openView) return;
   $('back').hidden = true;
-  if (openView === 'Laptop') await laptopPicture.refresh(); // leave it on the page you left it on
+  if (openView === 'Laptop') {
+    if ($('phone').classList.contains('live')) {
+      document.activeElement?.blur(); // puts the keyboard away
+      $('phone').classList.remove('live');
+      await wait(250);
+      laptopPage.element.classList.remove('full');
+    }
+    await laptopPicture.refresh(); // leave it on the page you left it on
+  }
   $('panel-root').replaceChildren();
   $('panel-root').classList.remove('open');
   $('css3d').classList.remove('live');

@@ -243,6 +243,23 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lp-contact a:hover { background: #eef0f3; }
 .lp-contact strong { min-width: 5em; font-family: var(--serif); font-weight: 400; font-size: 25px; color: #202122; }
 
+/* on phones the page fills the screen, below the "back to the room" button */
+#phone { position: fixed; inset: 0; z-index: 15; background: var(--cream); visibility: hidden; opacity: 0; transition: opacity 0.25s ease, visibility 0s 0.25s; }
+#phone.live { visibility: visible; opacity: 1; transition: opacity 0.25s ease; }
+.laptop-page.full { position: absolute !important; inset: 72px 0 0; width: auto !important; height: auto !important; transform: none !important; pointer-events: auto; }
+.full :is(.lp-wall, .lp-menubar, .lp-dock, .lp-exit, .lp-close, .lp-tabs > i, .wiki-side) { display: none; }
+.full .lp-window { inset: 0; border-radius: 0; box-shadow: none; }
+.full .lp-tabs { padding: 8px 8px 0; }
+.full .lp-tablist { margin: 0; }
+.full .lp-tab { flex: 1; }
+.full .lp-toolbar { padding: 7px 10px; }
+.full .lp-body { padding: 22px 18px 32px; }
+.full .lp-body h2 { font-size: 31px; }
+.full .wiki-box { float: none; width: auto; margin: 0 0 18px; }
+.full :is(.lp-grid, .lp-form, .lp-contact) { grid-template-columns: 1fr; }
+.full .lp-links { flex-wrap: wrap; gap: 14px 22px; }
+.full .lp-project { padding-left: 16px; }
+
 @media (max-width: 640px) {
   .nb-page { padding: 1.4rem 1.2rem 2rem 2.6rem; }
 }
