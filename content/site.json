@@ -1,6 +1,7 @@
 {
   "name": "hi, i'm rachel",
   "tagline": "ai engineer trying to build things that are (hopefully) useful",
+  "blog": false,
   "loading": [
     "compiling my thoughts...",
     "firing up neurons...",

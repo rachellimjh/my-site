@@ -3,11 +3,13 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { createWindowMaterial } from './windowView.js';
 import { createLighting } from './bakedMaterial.js';
+import site from '../content/site.json';
 
 // Object names come from blender/build_room.py: keep them in sync.
 const HOTSPOTS = new Set([
   'Laptop', 'BlogNotebook', 'Kobo', 'Speaker', 'DeskFan', 'Blinds', 'EggChopeTissue',
 ]);
+if (!site.blog) HOTSPOTS.delete('BlogNotebook'); // the notebook is just a notebook until there are posts
 
 const SEE_THROUGH = {
   KopiCup: { color: 0xf4f7f8, opacity: 0.22 },
