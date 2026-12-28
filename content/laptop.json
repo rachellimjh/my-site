@@ -51,7 +51,8 @@
     ]
   },
   "contact": {
-    "heading": "Contact",
+    "heading": "Say hello!",
+    "formKey": "",
     "links": [
       {
         "label": "LinkedIn",

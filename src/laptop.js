@@ -4,6 +4,7 @@ import projects from '../content/projects.json';
 import content from '../content/laptop.json';
 import { esc } from './panels.js';
 import { drawElement } from './screenshot.js';
+import { formHtml, handleForm } from './contactForm.js';
 
 /** The laptop: a little desktop with a browser, whose pages are about me, projects and contact. */
 
@@ -86,8 +87,9 @@ function projectHtml(p, i) {
 }
 
 function contactHtml() {
-  const { heading, links } = content.contact;
+  const { heading, formKey, links } = content.contact;
   return `<h2>${esc(heading)}</h2>
+    ${formHtml(formKey)}
     <ul class="lp-contact">${links
       .map((l, i) => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener" style="--accent:${colorOf(i)}">
         <strong>${esc(l.label)}</strong><span>${esc(l.text)}</span></a></li>`)
@@ -194,6 +196,7 @@ export function laptopPage(onExit) {
       render();
     }
   });
+  handleForm(el, content.contact.formKey);
   const tick = () => ($('time').textContent = clockText());
   tick();
   setInterval(tick, 10_000);
