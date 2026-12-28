@@ -243,7 +243,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lp-contact a:hover { background: #eef0f3; }
 .lp-contact strong { min-width: 5em; font-family: var(--serif); font-weight: 400; font-size: 25px; color: #202122; }
 
-/* on phones the page fills the screen, below the "back to the room" button */
+/* on phones the page fills the screen, below the "back" button */
 #phone { position: fixed; inset: 0; z-index: 15; background: var(--cream); visibility: hidden; opacity: 0; transition: opacity 0.25s ease, visibility 0s 0.25s; }
 #phone.live { visibility: visible; opacity: 1; transition: opacity 0.25s ease; }
 .laptop-page.full { position: absolute !important; inset: 72px 0 0; width: auto !important; height: auto !important; transform: none !important; pointer-events: auto; }
