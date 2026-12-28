@@ -52,6 +52,7 @@ async function enterRoom() {
   ready = true;
   placeHello();
   $('hello').classList.add('on');
+  if (matchMedia('(pointer: coarse)').matches) speaker.prepare(); // touch screens
 }
 
 // The greeting starts out on the bare wall between the yoga mat and the chair, for whatever

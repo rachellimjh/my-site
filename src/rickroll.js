@@ -6,7 +6,7 @@ const VIDEO = 'dQw4w9WgXcQ';
 const TITLE = 'never gonna give you up &middot; rick astley';
 
 let api;
-/** YouTube's player script, fetched the first time the speaker is clicked. */
+/** YouTube's player script, fetched when the player is first needed. */
 function loadApi() {
   api ??= new Promise((resolve, reject) => {
     window.onYouTubeIframeAPIReady = () => resolve(window.YT);
@@ -25,16 +25,47 @@ function loadApi() {
 export function createRickroll(el, toast) {
   let player;
   let timer;
+  let ready = false;
+  let isOpen = false;
 
-  function stop() {
+  function setOpen(open) {
+    isOpen = open;
+    el.classList.toggle('offstage', !open);
+  }
+
+  function fail() {
     clearInterval(timer);
     player?.destroy();
     player = null;
+    ready = false;
     el.replaceChildren();
     el.hidden = true;
+    if (isOpen) toast("the speaker can't get a signal");
+    isOpen = false;
   }
 
-  async function play() {
+  function start() {
+    setOpen(true);
+    // phones only allow sound during a tap, so this can't wait for anything
+    if (ready) player.playVideo();
+    else if (el.hidden) build();
+  }
+
+  function stop() {
+    setOpen(false);
+    if (!ready) return; // onReady won't play it while it's closed
+    player.pauseVideo();
+    player.seekTo(0);
+  }
+
+  /** Load the player out of sight, so that a tap can start it straight away. */
+  function prepare() {
+    if (!el.hidden) return;
+    setOpen(false);
+    build();
+  }
+
+  async function build() {
     el.innerHTML = `
       <div class="np-video">
         <div></div>
@@ -53,17 +84,18 @@ export function createRickroll(el, toast) {
     try {
       YT = await loadApi();
     } catch {
-      stop();
-      toast("the speaker can't get a signal");
+      fail();
       return;
     }
-    if (!slot.isConnected) return; // closed while loading
     player = new YT.Player(slot, {
       videoId: VIDEO,
       host: 'https://www.youtube-nocookie.com',
-      playerVars: { autoplay: 1, controls: 0, disablekb: 1, playsinline: 1, rel: 0, iv_load_policy: 3 },
+      playerVars: { controls: 0, disablekb: 1, playsinline: 1, rel: 0, iv_load_policy: 3 },
       events: {
-        onReady: (e) => e.target.playVideo(),
+        onReady({ target }) {
+          ready = true;
+          if (isOpen) target.playVideo();
+        },
         onStateChange({ data, target }) {
           if (data === YT.PlayerState.ENDED) {
             target.seekTo(0); // round again, before the end screen's suggestions show
@@ -78,10 +110,7 @@ export function createRickroll(el, toast) {
           const b = el.querySelector('.np-toggle');
           if (b) b.textContent = active ? 'pause' : 'play';
         },
-        onError() {
-          stop();
-          toast("the speaker can't get a signal");
-        },
+        onError: fail,
       },
     });
     const line = el.querySelector('.np-progress i');
@@ -94,11 +123,11 @@ export function createRickroll(el, toast) {
   el.addEventListener('click', (e) => {
     const action = e.target.closest('button')?.dataset.np;
     if (action === 'close') stop();
-    if (action === 'toggle' && player?.getPlayerState) {
+    if (action === 'toggle' && ready) {
       if (player.getPlayerState() === window.YT.PlayerState.PLAYING) player.pauseVideo();
       else player.playVideo();
     }
   });
 
-  return { toggle: () => (el.hidden ? play() : stop()) };
+  return { prepare, toggle: () => (isOpen ? stop() : start()) };
 }
