@@ -1,11 +1,11 @@
 {
   "reading": [
-    { "title": "Book title", "author": "Author", "progress": 0.4 }
+    { "title": "I Who Have Never Known Men", "author": "Jacqueline Harpman" }
   ],
   "finished": [
-    { "title": "Another book", "author": "Author", "note": "a line about what you thought" }
+    { "title": "Dune", "author": "Frank Herbert" },
+    { "title": "The Midnight Library", "author": "Matt Haig" },
+    { "title": "Before the Coffee Gets Cold", "author": "Toshikazu Kawaguchi" }
   ],
-  "next": [
-    { "title": "On the list", "author": "Author" }
-  ]
+  "next": []
 }
