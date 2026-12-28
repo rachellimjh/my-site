@@ -2,30 +2,50 @@
   "about": {
     "title": "Rachel Lim",
     "lead": [
-      "**Rachel Lim** graduated from Nanyang Technological University in Singapore, with a Bachelors in Computing (Data Science and Artificial Intelligence). "
+      "Hi, I'm **Rachel Lim**, a graduate of Nanyang Technological University, Singapore, where I got my Bachelor of Computing (Data Science and Artificial Intelligence).",
+      "I'm interested in exploring how AI can be used to solve everyday problems, simplify mundane tasks, and make little aspects of life a bit easier.",
+      "I'm naturally curious and believe there's always something new to learn. I enjoy stepping outside my comfort zone, exploring unfamiliar ideas, and picking up new skills along the way."
     ],
     "infobox": {
-      "image": "/textures/dog.jpg",
-      "caption": "The dog, who was more willing to be photographed",
+      "image": "/textures/me.jpg",
+      "caption": "Rachel (left) in Jeju",
       "rows": [
-        ["Occupation", "AI engineer"],
+        ["Education", "Nanyang Technological University<br>(Data Science and Artificial Intelligence, B.Comp.)"],
         ["Based in", "Singapore"],
         ["Notable works", "[getting that bread](#project-getting-that-bread), [this room](#project-this-room)"],
         ["Hobbies", "Gymming, reading, running, crochet"],
-        ["Contact", "[See here](#contact)"]
+        ["Contact", "[Say hello!](#contact)"]
       ]
     },
     "sections": [
       {
+        "title": "How I Got Here",
+        "text": [
+          "I’ve always enjoyed mathematics, so when it came time to choose what to study at university, I naturally gravitated towards a field that would let me put that interest to use.",
+          "What drew me further into the field was discovering just how powerful data can be. I became fascinated by how patterns in data could reveal insights, solve problems, and even help machines learn. The idea that we could build systems capable of learning from experience and performing tasks that once seemed uniquely human was something I found particularly exciting.",
+          "As I explored more through university modules and projects, I found myself becoming increasingly interested in AI and machine learning. I enjoy understanding how these technologies work, experimenting with what they can do, and most importantly, figuring out how to turn them into something useful."
+        ]
+      },
+      {
+        "title": "Skills & Technology",
+        "text": [
+          "My main technical interests lie in **AI engineering, machine learning, and application development**.",
+          "For AI and machine learning, I've worked with **Python, PyTorch, Hugging Face, Scikit-learn**, and various large language models. I'm particularly interested in LLM-powered applications, agentic workflows, retrieval-augmented generation (RAG), and intelligent automation.",
+          "I like building **AI agents** that can use tools and get things done, then using **evaluations** and **Langfuse** to check that they're actually doing what they should. **Claude Code** is a big part of how I build, from planning an idea to testing and shipping it.",
+          "To turn those ideas into something people can use, I build with **TypeScript, JavaScript, React, Next.js, FastAPI, and SQL (PostgreSQL)**, and I enjoy getting different systems to work together.",
+          "I've also had experience with cloud and infrastructure tools such as **AWS, Docker, Linux, and Git**. There's always another tool or technology to explore, and I'm always happy to learn something new."
+        ]
+      },
+      {
         "title": "Projects",
         "text": [
-          "Rachel's published works include [getting that bread](#project-getting-that-bread), which reads job application emails and keeps track of them in a spreadsheet, and [this room](#project-this-room), the website in which this article appears."
+          "I enjoy building things outside of work and experimenting with ideas that interest me. Some of my projects include [getting that bread](#project-getting-that-bread), an AI project that reads my job application emails and keeps track of them in a spreadsheet, and [this room](#project-this-room), the website you're currently visiting!"
         ]
       },
       {
         "title": "Interests",
         "text": [
-          "Nature (touch grass), going to the gym, reading, running, arts."
+          "Nature (to touch grass), going to the gym, reading, running, anything art related :)"
         ]
       }
     ]
@@ -33,8 +53,16 @@
   "contact": {
     "heading": "Contact",
     "links": [
-      { "label": "LinkedIn", "text": "rachellim-linjiahuan", "href": "https://www.linkedin.com/in/rachellim-linjiahuan/" },
-      { "label": "GitHub", "text": "rachellimjh", "href": "https://github.com/rachellimjh" }
+      {
+        "label": "LinkedIn",
+        "text": "rachellim-linjiahuan",
+        "href": "https://www.linkedin.com/in/rachellim-linjiahuan/"
+      },
+      {
+        "label": "GitHub",
+        "text": "rachellimjh",
+        "href": "https://github.com/rachellimjh"
+      }
     ]
   }
 }

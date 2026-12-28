@@ -1,7 +1,7 @@
 [
   {
     "title": "getting that bread",
-    "blurb": "Logs my job applications to Google Sheets by reading my Gmail.",
+    "blurb": "An AI pipeline that reads my job emails and tracks every application in Google Sheets.",
     "tags": ["Google Apps Script", "JavaScript", "DeepSeek", "Jev", "Langfuse"],
     "links": [
       {
