@@ -649,15 +649,17 @@ def desk_fan(col):
     bm_cyl(bm, 0.018, 0.02, (0, 0, 0.19), segs=16)
     obj_from_bm("FanBase", bm, [body], col, parent=root)
 
+    # the head hangs in front of the pole, so the blades never pass through it
+    F = -0.055
     head = empty("FanHead", (0, 0, 0.215), col=col, parent=root)
     bm = bmesh.new()
-    bm_cyl(bm, 0.042, 0.075, (0, 0.06, 0), (R(90), 0, 0), segs=32)          # motor housing
-    bm_sphere(bm, 0.022, (0, 0.03, -0.012), subdiv=2)                     # neck joint
-    bm_cyl(bm, 0.028, 0.01, (0, -0.04, 0), (R(90), 0, 0), segs=24)          # front badge
+    bm_cyl(bm, 0.042, 0.075, (0, 0.06 + F, 0), (R(90), 0, 0), segs=32)          # motor housing
+    bm_sphere(bm, 0.022, (0, 0, -0.04), subdiv=2)                     # neck joint
+    bm_cyl(bm, 0.028, 0.01, (0, -0.04 + F, 0), (R(90), 0, 0), segs=24)          # front badge
     obj_from_bm("FanBody", bm, [body], col, parent=head)
 
     bm = bmesh.new()
-    for y in (-0.035, 0.028):
+    for y in (-0.035 + F, 0.028 + F):
         bm_ring(bm, (0, y, 0), 0.105, 0.0022, axis="y", segs=36)
         bm_ring(bm, (0, y, 0), 0.06, 0.0016, axis="y", segs=24)
         for i in range(12):
@@ -666,17 +668,17 @@ def desk_fan(col):
                        (math.cos(a) * 0.105, y, math.sin(a) * 0.105), 0.0013, segs=5)
     for i in range(8):
         a = i / 8 * math.tau
-        bm_segment(bm, (math.cos(a) * 0.105, -0.035, math.sin(a) * 0.105),
-                   (math.cos(a) * 0.105, 0.028, math.sin(a) * 0.105), 0.0018, segs=5)
+        bm_segment(bm, (math.cos(a) * 0.105, -0.035 + F, math.sin(a) * 0.105),
+                   (math.cos(a) * 0.105, 0.028 + F, math.sin(a) * 0.105), 0.0018, segs=5)
     obj_from_bm("FanGuard", bm, [guard_m], col, parent=head)
 
-    blades = empty("FanBlades", (0, -0.004, 0), col=col, parent=head)
+    blades = empty("FanBlades", (0, -0.004 + F, 0), col=col, parent=head)
     bm = bmesh.new()
     bm_cyl(bm, 0.018, 0.026, (0, 0, 0), (R(90), 0, 0), segs=24, mi=0)
     for i in range(4):
         a = i / 4 * math.tau
-        bm_sphere(bm, 0.05, (math.cos(a) * 0.055, 0, math.sin(a) * 0.055),
-                  scale=(1.35, 0.1, 0.75), rot=(0, -a, 0), subdiv=3, mi=1)
+        bm_sphere(bm, 0.05, (math.cos(a) * 0.048, 0, math.sin(a) * 0.048),
+                  scale=(1.05, 0.1, 0.7), rot=(0, -a, 0), subdiv=3, mi=1)
     ob = obj_from_bm("FanBladeMesh", bm, [body, blade_m], col, parent=blades)
     # tilt each blade a little for pitch by shearing the whole blade set slightly
     ob.rotation_euler = (0, 0, R(8))
