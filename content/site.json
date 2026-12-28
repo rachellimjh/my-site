@@ -1,4 +1,12 @@
 {
   "name": "hi, i'm rachel",
-  "tagline": "ai engineer trying to build useful(hopefully) things"
+  "tagline": "ai engineer trying to build things that are (hopefully) useful",
+  "loading": [
+    "compiling my thoughts...",
+    "firing up neurons...",
+    "warming up brain cells...",
+    "training on caffeine...",
+    "touching some grass...",
+    "hallucinating a room..."
+  ]
 }

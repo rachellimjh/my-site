@@ -46,7 +46,7 @@ const speaker = createRickroll($('now-playing'), toast);
 
 // ---------------------------------------------------------------- loading
 
-const boot = createBoot($('loader'));
+const boot = createBoot($('loader'), site.loading);
 async function enterRoom() {
   await cam.intro();
   ready = true;

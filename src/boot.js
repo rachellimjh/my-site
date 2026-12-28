@@ -9,7 +9,9 @@ const STATUS = [
   'plugging in the laptop',
 ];
 
-export function createBoot(loader) {
+/** titles: one is picked at random for each visit. */
+export function createBoot(loader, titles) {
+  loader.querySelector('.boot-title').textContent = titles[Math.floor(Math.random() * titles.length)];
   const bar = loader.querySelector('#boot-bar');
   const status = loader.querySelector('#boot-status');
   const blocks = Array.from({ length: BLOCKS }, () => bar.appendChild(document.createElement('i')));

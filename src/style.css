@@ -31,16 +31,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 #loader {
   position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
-  background: #201d1c; color: #f6eee2; transition: opacity 0.8s ease;
+  background: #232c4b; color: #f6eee2; transition: opacity 0.8s ease;
 }
 #loader.gone { opacity: 0; pointer-events: none; }
 .boot { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.boot-logo { width: 124px; }
-.boot-title { margin: 1.3rem 0 2.4rem; font-family: 'Fredoka', 'Nunito', sans-serif; font-weight: 500; font-size: 2.5rem; line-height: 1; }
-#boot-bar { display: flex; gap: 4px; padding: 5px; border: 2px solid #6d6460; border-radius: 7px; }
-#boot-bar i { width: 11px; height: 16px; border-radius: 2px; background: #35302e; }
+.boot-title { min-height: 1em; margin: 0 1rem 2.4rem; font-family: 'Fredoka', 'Nunito', sans-serif; font-weight: 500; font-size: min(2.5rem, 7.2vw); line-height: 1; }
+#boot-bar { display: flex; gap: 4px; padding: 5px; border: 2px solid #6a769f; border-radius: 7px; }
+#boot-bar i { width: 11px; height: 16px; border-radius: 2px; background: #323d63; }
+/* three blocks of each colour */
 #boot-bar i.on { background: var(--rose); }
-#boot-status { min-height: 1.5em; margin: 1.1rem 0 0; font-family: Consolas, 'SF Mono', Menlo, monospace; font-size: 0.92rem; color: #b5aaa2; }
+#boot-bar i.on:is(:nth-child(12n + 4), :nth-child(12n + 5), :nth-child(12n + 6)) { background: #9cc3ea; }
+#boot-bar i.on:is(:nth-child(12n + 7), :nth-child(12n + 8), :nth-child(12n + 9)) { background: #9cc4a2; }
+#boot-bar i.on:is(:nth-child(12n + 10), :nth-child(12n + 11), :nth-child(12n)) { background: #f2cf7a; }
+#boot-status { min-height: 1.5em; margin: 1.1rem 0 0; font-family: Consolas, 'SF Mono', Menlo, monospace; font-size: 0.92rem; color: #b4bddb; }
 #boot-status::after { content: '_'; animation: blink 0.9s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 
