@@ -3,7 +3,12 @@
 Run on a freshly built room.blend:
   blender -b blender/room.blend --python blender/bake_export.py -- \
       [--size 4096] [--shell-size 2048] [--samples 128] [--out public/models/room.glb] \
-      [--light-dir public/textures/light]
+      [--light-dir public/textures/light] [--resume 1] [--draco 0]
+
+--resume 1 carries on after an interrupted run: images already in blender/bake that are newer
+than the .blend and the right size are used as they are.
+--draco 0 leaves the geometry uncompressed, for when Blender's Draco library can't be loaded:
+compress.mjs does that step instead.
 
 Pipeline:
   1. apply modifiers (bevels) so the baked UVs match the exported geometry
@@ -40,6 +45,8 @@ NO_BAKE = {"WindowView", "LaptopScreen", "KopiCup", "IceCubes", "DogPhotoPrint",
 KEEP_ROOTS = {"Laptop", "BlogNotebook", "Speaker", "Kobo", "DeskFan", "EggChopeTissue", "KopiPeng",
               "Blinds", "ShelfTrailingPlant", "SillPlant_0", "SillPlant_1", "SillPlant_2"}
 DETAIL = {"EggChopeTissue": 2.0}
+# stand right behind the lowered blind: their shadows would stay on it when it is raised
+ON_SILL = {"Kobo", "SillPlant_0", "SillPlant_1", "SillPlant_2"}
 # name: (blind position, atlas size relative to --size / --shell-size)
 # "half" and "down" are only ever seen for a moment, so they can be smaller
 STATES = {"up": (0.0, 1.0), "half": (0.5 * blinds.DOWN, 0.5), "down": (blinds.DOWN, 0.5),
@@ -186,12 +193,24 @@ def bake_group(name, objs, size, samples):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     img.filepath_raw = out
     img.file_format = "PNG"
-    # write 8-bit sRGB (Standard view, no filmic) like the preview renders
-    sc.view_settings.view_transform = "Standard"
     img.save_render(out, scene=sc)
     baked = bpy.data.images.load(out)
     baked.name = f"room_{name}"
     return baked
+
+
+def finished_bake(name, size):
+    """The image an interrupted run already baked from this same .blend, or None."""
+    path = os.path.join(HERE, "bake", f"{name}.png")
+    if not os.path.exists(path) or os.path.getmtime(path) < os.path.getmtime(bpy.data.filepath):
+        return None
+    img = bpy.data.images.load(path)
+    if tuple(img.size) != (size, size):
+        bpy.data.images.remove(img)
+        return None
+    img.name = f"room_{name}"
+    log(f"reusing {name}")
+    return img
 
 
 def save_webp(img, path):
@@ -236,6 +255,8 @@ def main():
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
     sc.cycles.max_bounces = 6
+    # 8-bit sRGB (Standard view, no filmic) like the preview renders
+    sc.view_settings.view_transform = "Standard"
 
     # opaque surfaces bake cleanly; fan blades were slightly see-through
     for m in bpy.data.materials:
@@ -282,8 +303,17 @@ def main():
     jobs += [(name, state, position, position, scale)
              for state, (position, scale) in STATES.items() for name in ("shell", "props")]
     for name, state, position, daylight, scale in jobs:
-        blinds.pose(position, daylight)
-        img = bake_group(f"{name}_{state}", groups[name], int(sizes[name] * scale), samples)
+        size = int(sizes[name] * scale)
+        img = finished_bake(f"{name}_{state}", size) if a.get("resume") else None
+        if img is None:
+            blinds.pose(position, daylight)
+            hidden = [ob for ob in bpy.data.objects
+                      if name == "blinds" and root_of(ob).name in ON_SILL]
+            for ob in hidden:
+                ob.hide_render = True
+            img = bake_group(f"{name}_{state}", groups[name], size, samples)
+            for ob in hidden:
+                ob.hide_render = False
         if state == "up":
             images[name] = img
         else:
@@ -310,7 +340,7 @@ def main():
     bpy.ops.export_scene.gltf(
         filepath=out, export_format="GLB", export_cameras=False, export_lights=False,
         export_normals=False, export_image_format="WEBP", export_image_quality=88,
-        export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6,
+        export_draco_mesh_compression_enable=a.get("draco") != "0", export_draco_mesh_compression_level=6,
         export_apply=False, export_yup=True)
     log("exported")
     print("EXPORTED", out, round(os.path.getsize(out) / 1e6, 2), "MB", flush=True)
